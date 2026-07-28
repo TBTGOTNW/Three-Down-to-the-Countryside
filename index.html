@@ -1,0 +1,1056 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>韩家曲村史馆 - 数字村史</title>
+    <style>
+        /* ========== 古朴字体定义（若本地无字体，回退楷体） ========== */
+        @font-face {
+            font-family: 'QingKeBenYueSong';
+            src: url('fonts/清刻本悦宋.ttf') format('truetype');
+            font-weight: normal;
+            font-style: normal;
+        }
+        @font-face {
+            font-family: 'SourceHanSerif';
+            src: url('fonts/SourceHanSerif-Regular.otf') format('opentype');
+            font-weight: normal;
+            font-style: normal;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: "楷体", "KaiTi", "STKaiti", serif;
+            background: linear-gradient(135deg, #8B7355 0%, #6B5344 50%, #5D4037 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            overflow: hidden;
+        }
+
+        .book-title {
+            color: #F5DEB3;
+            font-size: 34px;
+            margin-bottom: 20px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+            letter-spacing: 10px;
+        }
+
+        .main-wrapper {
+            display: flex;
+            align-items: flex-start;
+            justify-content: center;
+            gap: 0;
+        }
+
+        .book-container {
+            perspective: 2000px;
+            width: 1100px;
+            height: 750px;
+            position: relative;
+            flex-shrink: 0;
+        }
+
+        .sidebar-bookmark {
+            width: 45px;
+            height: 750px;
+            background: rgba(245, 230, 211, 0.92);
+            backdrop-filter: blur(8px);
+            border: 1px solid #C4A77D;
+            border-left: none;
+            border-radius: 0 8px 8px 0;
+            box-shadow: 4px 0 20px rgba(0,0,0,0.25);
+            overflow: hidden;
+            transition: width 0.35s ease;
+            cursor: pointer;
+            position: relative;
+            flex-shrink: 0;
+            display: flex;
+            flex-direction: column;
+            color: #5D4037;
+            user-select: none;
+            z-index: 20;
+        }
+
+        .sidebar-bookmark.expanded {
+            width: 230px;
+        }
+
+        .bookmark-tab {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 45px;
+            height: 100%;
+            writing-mode: vertical-rl;
+            text-orientation: mixed;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            letter-spacing: 10px;
+            background: rgba(212, 154, 42, 0.15);
+            border-right: 1px solid #C4A77D;
+            z-index: 2;
+            pointer-events: none;
+        }
+
+        .sidebar-bookmark.expanded .bookmark-tab {
+            background: rgba(212, 154, 42, 0.08);
+        }
+
+        .bookmark-content {
+            margin-left: 55px;
+            padding: 25px 10px 25px 5px;
+            height: 100%;
+            overflow-y: auto;
+            opacity: 0;
+            transition: opacity 0.2s ease 0.15s;
+            white-space: nowrap;
+        }
+
+        .sidebar-bookmark.expanded .bookmark-content {
+            opacity: 1;
+        }
+
+        .bookmark-content h3 {
+            font-size: 22px;
+            color: #8B4513;
+            border-bottom: 2px solid #C4A77D;
+            padding-bottom: 10px;
+            margin-bottom: 18px;
+            letter-spacing: 4px;
+            text-align: center;
+        }
+
+        .toc-nav-item {
+            display: block;
+            padding: 10px 12px;
+            margin: 3px 0;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 17px;
+            letter-spacing: 2px;
+            transition: all 0.2s;
+            border: 1px solid transparent;
+            color: #5D4037;
+            text-decoration: none;
+        }
+
+        .toc-nav-item:hover {
+            background: rgba(139, 115, 85, 0.12);
+            border-color: #C4A77D;
+        }
+
+        .toc-nav-item.active {
+            background: rgba(139, 69, 19, 0.2);
+            border-color: #8B4513;
+            font-weight: bold;
+            color: #3E2723;
+        }
+
+        .book {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transform-style: preserve-3d;
+        }
+
+        .page {
+            position: absolute;
+            width: 50%;
+            height: 100%;
+            top: 0;
+            transform-origin: left center;
+            transform-style: preserve-3d;
+            transition: transform 0.8s cubic-bezier(0.645, 0.045, 0.355, 1);
+            cursor: pointer;
+            will-change: transform;
+        }
+
+        .page-right {
+            right: 0;
+            transform-origin: left center;
+        }
+
+        .page-front, .page-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            background: linear-gradient(to right, #F5E6D3 0%, #FAF0E6 10%, #FAF0E6 90%, #E8DCC8 100%);
+            border: 1px solid #C4A77D;
+            box-shadow: inset 0 0 40px rgba(139, 115, 85, 0.1);
+            padding: 55px 45px;
+            overflow: hidden;
+        }
+
+        .page-back {
+            transform: rotateY(180deg);
+            background: linear-gradient(to left, #F5E6D3 0%, #FAF0E6 10%, #FAF0E6 90%, #E8DCC8 100%);
+        }
+
+        .page.flipped {
+            transform: rotateY(-180deg);
+            z-index: 0 !important;
+        }
+
+        .cover-page {
+            width: 50%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+        }
+
+        .cover-left {
+            left: 0;
+            background: linear-gradient(to right, #5D4037, #6D4C41);
+            border-radius: 10px 0 0 10px;
+            box-shadow: -5px 5px 25px rgba(0,0,0,0.3);
+        }
+
+        .cover-right {
+            right: 0;
+            background: linear-gradient(to left, #8D6E63, #795548);
+            border-radius: 0 10px 10px 0;
+            box-shadow: 5px 5px 25px rgba(0,0,0,0.3);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 60px;
+        }
+
+        .book-spine {
+            position: absolute;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 24px;
+            height: 100%;
+            background: linear-gradient(to right, #4E342E, #6D4C41, #4E342E);
+            z-index: 100;
+            box-shadow: 0 0 15px rgba(0,0,0,0.5);
+        }
+
+        .cover-title {
+            font-family: 'QingKeBenYueSong', '楷体', 'KaiTi', serif;
+            font-size: 60px;
+            color: #F5DEB3;
+            text-align: center;
+            letter-spacing: 16px;
+            margin-bottom: 35px;
+            text-shadow: 3px 3px 8px rgba(0,0,0,0.5);
+            writing-mode: vertical-rl;
+            line-height: 1.8;
+        }
+
+        .cover-subtitle {
+            font-size: 26px;
+            color: #D7CCC8;
+            letter-spacing: 8px;
+            margin-top: 25px;
+        }
+
+        .cover-decoration {
+            width: 100px;
+            height: 3px;
+            background: #BCAAA4;
+            margin: 35px 0;
+        }
+
+        .page-title {
+            font-family: 'QingKeBenYueSong', '楷体', 'KaiTi', serif;
+            font-size: 34px;
+            color: #5D4037;
+            text-align: center;
+            margin-bottom: 30px;
+            padding-bottom: 18px;
+            border-bottom: 3px solid #C4A77D;
+            letter-spacing: 8px;
+        }
+
+        .page-subtitle {
+            font-size: 24px;
+            color: #6D4C41;
+            margin: 20px 0 14px 0;
+            font-weight: bold;
+            letter-spacing: 4px;
+        }
+
+        .page-content {
+            font-family: 'SourceHanSerif', '楷体', 'KaiTi', serif;
+            font-size: 18px;
+            color: #3E2723;
+            line-height: 2.2;
+            text-indent: 2em;
+            text-align: justify;
+        }
+
+        .page-image {
+            width: 100%;
+            height: 260px;
+            object-fit: cover;
+            border: 4px solid #C4A77D;
+            border-radius: 5px;
+            margin: 15px 0;
+            box-shadow: 4px 4px 15px rgba(0,0,0,0.2);
+        }
+
+        .image-caption {
+            font-size: 15px;
+            color: #6D4C41;
+            text-align: center;
+            margin-top: 6px;
+            font-style: italic;
+        }
+
+        .toc-list {
+            list-style: none;
+            padding: 25px 0;
+        }
+
+        .toc-item {
+            padding: 15px 0;
+            border-bottom: 1px dashed #C4A77D;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 20px;
+            color: #5D4037;
+            letter-spacing: 3px;
+        }
+
+        .toc-item:last-child {
+            border-bottom: none;
+        }
+
+        .toc-number {
+            color: #8D6E63;
+            font-size: 18px;
+        }
+
+        .nav-buttons {
+            display: flex;
+            gap: 35px;
+            margin-top: 25px;
+        }
+
+        .nav-btn {
+            padding: 16px 40px;
+            background: linear-gradient(145deg, #8D6E63, #6D4C41);
+            color: #F5DEB3;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-family: "楷体", "KaiTi", serif;
+            font-size: 20px;
+            letter-spacing: 6px;
+            box-shadow: 4px 4px 12px rgba(0,0,0,0.3);
+            transition: all 0.3s;
+        }
+
+        .nav-btn:hover {
+            background: linear-gradient(145deg, #A1887F, #795548);
+            transform: translateY(-3px);
+            box-shadow: 6px 6px 18px rgba(0,0,0,0.4);
+        }
+
+        .nav-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .page-indicator {
+            color: #D7CCC8;
+            font-size: 18px;
+            margin-top: 12px;
+            letter-spacing: 3px;
+        }
+
+        .corner-decoration {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            border: 3px solid #C4A77D;
+        }
+
+        .corner-tl { top: 25px; left: 25px; border-right: none; border-bottom: none; }
+        .corner-tr { top: 25px; right: 25px; border-left: none; border-bottom: none; }
+        .corner-bl { bottom: 25px; left: 25px; border-right: none; border-top: none; }
+        .corner-br { bottom: 25px; right: 25px; border-left: none; border-top: none; }
+
+        .back-cover {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+        }
+
+        .back-cover-text {
+            font-size: 22px;
+            color: #6D4C41;
+            letter-spacing: 6px;
+            line-height: 2.8;
+        }
+
+        .seal {
+            width: 100px;
+            height: 100px;
+            border: 4px solid #B71C1C;
+            border-radius: 5px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #B71C1C;
+            font-size: 18px;
+            margin-top: 40px;
+            letter-spacing: 3px;
+            transform: rotate(-5deg);
+            opacity: 0.8;
+        }
+
+        .page-number-left {
+            position: absolute;
+            bottom: 20px;
+            left: 40px;
+            font-size: 16px;
+            color: #8D6E63;
+        }
+
+        .page-number-right {
+            position: absolute;
+            bottom: 20px;
+            right: 40px;
+            font-size: 16px;
+            color: #8D6E63;
+        }
+
+        .image-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin: 12px 0;
+        }
+
+        .image-grid img {
+            width: 100%;
+            height: 150px;
+            object-fit: cover;
+            border: 3px solid #C4A77D;
+            border-radius: 4px;
+        }
+
+        .page-scroll {
+            height: calc(100% - 60px);
+            overflow-y: auto;
+            padding-right: 15px;
+            pointer-events: auto;
+        }
+
+        .page-scroll::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .page-scroll::-webkit-scrollbar-track {
+            background: #E8DCC8;
+            border-radius: 4px;
+        }
+
+        .page-scroll::-webkit-scrollbar-thumb {
+            background: #C4A77D;
+            border-radius: 4px;
+        }
+
+        .page-front::after,
+        .page-back::after {
+            content: "乡 愁";
+            position: absolute;
+            bottom: 80px;
+            right: 60px;
+            font-size: 80px;
+            font-family: "楷体", "KaiTi", "STKaiti", serif;
+            color: rgba(160, 70, 50, 0.13);
+            writing-mode: vertical-rl;
+            letter-spacing: 18px;
+            user-select: none;
+            pointer-events: none;
+            transform: rotate(-4deg);
+            z-index: 2;
+        }
+
+        .page-back.village-page::after { content: "寻 根"; }
+        .page-back.red-page::after { content: "忠 魂"; }
+        .page-back.han-stone-page::after { content: "古 韵"; }
+        .page-front.river-page::after { content: "长 流"; }
+        .page-back.economy-page::after { content: "兴 盛"; }
+        .page-back.customs-page::after { content: "传 承"; }
+        .page-back.rules-page::after { content: "传 家"; }
+        .page-back.postscript-page::after { content: "铭 记"; }
+
+        .music-btn {
+            position: fixed;
+            top: 25px;
+            right: 25px;
+            z-index: 300;
+            width: 56px;
+            height: 56px;
+            background: rgba(139, 115, 85, 0.65);
+            backdrop-filter: blur(6px);
+            border: 2px solid #C4A77D;
+            border-radius: 50%;
+            color: #F5DEB3;
+            font-size: 26px;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .music-btn:hover {
+            background: rgba(139, 115, 85, 0.9);
+            transform: scale(1.08);
+        }
+
+        .falling-leaves {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 200;
+            overflow: hidden;
+        }
+        .falling-leaf {
+            position: absolute;
+            top: -80px;
+            opacity: 0.35;
+            animation: leafFall linear infinite;
+            filter: sepia(60%) hue-rotate(-10deg) saturate(0.8);
+        }
+        @keyframes leafFall {
+            0% { transform: translateY(0) rotate(0deg) scale(0.8); opacity: 0.4; }
+            20% { opacity: 0.55; }
+            80% { opacity: 0.3; }
+            100% { transform: translateY(105vh) rotate(360deg) scale(1.1); opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+    <div class="book-title">韩 家 曲 村 史 馆</div>
+    
+    <div class="main-wrapper">
+        <div class="book-container">
+            <div class="book" id="book">
+                <div class="book-spine"></div>
+                <div class="cover-page cover-left"></div>
+                <div class="cover-page cover-right">
+                    <div class="cover-title">韩家曲村史</div>
+                    <div class="cover-decoration"></div>
+                    <div class="cover-subtitle">数 字 展 示 馆</div>
+                </div>
+
+                <!-- 第1页 - 目录 -->
+                <div class="page page-right" data-page="1">
+                    <div class="page-front">
+                        <div class="corner-decoration corner-tl"></div>
+                        <div class="corner-decoration corner-tr"></div>
+                        <div class="corner-decoration corner-bl"></div>
+                        <div class="corner-decoration corner-br"></div>
+                        <div class="page-scroll">
+                            <div class="page-title">目 录</div>
+                            <ul class="toc-list">
+                                <li class="toc-item"><span>一、村名由来</span><span class="toc-number">02</span></li>
+                                <li class="toc-item"><span>二、红色记忆</span><span class="toc-number">04</span></li>
+                                <li class="toc-item"><span>三、汉画像石</span><span class="toc-number">06</span></li>
+                                <li class="toc-item"><span>四、沭河风韵</span><span class="toc-number">07</span></li>
+                                <li class="toc-item"><span>五、社会经济</span><span class="toc-number">08</span></li>
+                                <li class="toc-item"><span>六、岁时习俗</span><span class="toc-number">10</span></li>
+                                <li class="toc-item"><span>七、村规家训</span><span class="toc-number">12</span></li>
+                                <li class="toc-item"><span>八、后记</span><span class="toc-number">14</span></li>
+                            </ul>
+                        </div>
+                        <div class="page-number-right">01</div>
+                    </div>
+                    <div class="page-back village-page">
+                        <div class="corner-decoration corner-tl"></div>
+                        <div class="corner-decoration corner-tr"></div>
+                        <div class="corner-decoration corner-bl"></div>
+                        <div class="corner-decoration corner-br"></div>
+                        <div class="page-scroll">
+                            <div class="page-title">村 名 由 来</div>
+                            <div class="page-subtitle">韩家曲名字的由来</div>
+                            <img src="村史馆/IMG_9270.JPG" class="page-image" alt="韩家曲村貌">
+                            <div class="image-caption">韩家曲村风貌</div>
+                            <p class="page-content">韩家曲位于沂水县城以北，沂河岸边的小村庄。相传早年间韩姓迁此定居，后因曲姓人口增多，村名几经演变。</p>
+                            <p class="page-content">关于村名的由来，民间流传着多个版本。一说因村址位于河曲之处，韩姓先居，故名韩家曲；又说"曲"字源于地形弯曲，三面环水的独特地貌。</p>
+                        </div>
+                        <div class="page-number-left">02</div>
+                    </div>
+                </div>
+
+                <!-- 第2页 -->
+                <div class="page page-right" data-page="2">
+                    <div class="page-front">
+                        <div class="corner-decoration corner-tl"></div>
+                        <div class="corner-decoration corner-tr"></div>
+                        <div class="corner-decoration corner-bl"></div>
+                        <div class="corner-decoration corner-br"></div>
+                        <div class="page-scroll">
+                            <div class="page-subtitle">胡家旺的由来</div>
+                            <p class="page-content">胡家旺原系大庄，在齐鲁交界处的沂水镇境内。明朝年间，胡姓人家在此落户安家，垦荒种田，人丁兴旺，故名胡家旺。</p>
+                            <p class="page-content">村庄历史悠久，民风淳朴。胡氏族人在此繁衍生息，世代务农，传承着勤劳朴实的家风。历经数百年变迁，胡家旺与韩家曲连成一片，共同构成了今天的村落格局。</p>
+                            <div class="page-subtitle">藜峪的由来</div>
+                            <p class="page-content">藜峪因盛产藜草而得名。"藜"俗称灰菜，是一种常见的野生植物。峪为山谷之意，藜峪即生长藜草的山谷。</p>
+                            <p class="page-content">相传早年此地藜草丛生，每到春季，漫山遍野的藜菜成为村民度荒的食物来源。藜峪因此得名，沿用至今。</p>
+                        </div>
+                        <div class="page-number-right">03</div>
+                    </div>
+                    <div class="page-back red-page">
+                        <div class="corner-decoration corner-tl"></div>
+                        <div class="corner-decoration corner-tr"></div>
+                        <div class="corner-decoration corner-bl"></div>
+                        <div class="corner-decoration corner-br"></div>
+                        <div class="page-scroll">
+                            <div class="page-title">红 色 记 忆</div>
+                            <div class="page-subtitle">沂蒙精神 不朽丰碑</div>
+                            <img src="村史馆/IMG_9266.JPG" class="page-image" alt="沂蒙精神">
+                            <p class="page-content">韩家曲地处沂蒙革命老区，是一片红色的热土。在抗日战争和解放战争时期，这里的人民踊跃参军支前，为新中国的建立作出了重要贡献。</p>
+                            <p class="page-content">"水乳交融、生死与共"的沂蒙精神，在这片土地上代代传承。从送子参军到担架队，从做军鞋到碾军粮，韩家曲人民用实际行动诠释了沂蒙精神的深刻内涵。</p>
+                        </div>
+                        <div class="page-number-left">04</div>
+                    </div>
+                </div>
+
+                <!-- 第3页 -->
+                <div class="page page-right" data-page="3">
+                    <div class="page-front">
+                        <div class="corner-decoration corner-tl"></div>
+                        <div class="corner-decoration corner-tr"></div>
+                        <div class="corner-decoration corner-bl"></div>
+                        <div class="corner-decoration corner-br"></div>
+                        <div class="page-scroll">
+                            <div class="page-subtitle">傅永来——全国战斗英雄</div>
+                            <p class="page-content">傅永来（1924—1954），道托镇下峪村人，全国战斗英雄。自幼家贫，性格刚强、正直。青少年时代目睹和承受了封建剥削与压迫，他痛恨旧社会，渴望获得自由幸福新生活。</p>
+                            <p class="page-content">1945年7月，傅永来参加八路军，后编入中国人民解放军第三野战军第8纵队。在莱芜、孟良崮、淮海、渡江等战役中，他英勇善战，屡立奇功。</p>
+                            <p class="page-content">傅永来先后荣立特等功2次、一等功3次、二等功2次、三等功3次、四等功4次，被授予"二级人民英雄"称号。1950年，傅永来光荣出席了在北京召开的全国战斗英雄代表大会，受到毛泽东、朱德等中央领导人的接见。</p>
+                            <p class="page-content">1954年12月，在浙江省温州市执行任务时牺牲，时年30岁。</p>
+                        </div>
+                        <div class="page-number-right">05</div>
+                    </div>
+                    <div class="page-back han-stone-page">
+                        <div class="corner-decoration corner-tl"></div>
+                        <div class="corner-decoration corner-tr"></div>
+                        <div class="corner-decoration corner-bl"></div>
+                        <div class="corner-decoration corner-br"></div>
+                        <div class="page-scroll">
+                            <div class="page-title">汉 画 像 石</div>
+                            <div class="page-subtitle">韩家曲汉画像石</div>
+                            <img src="村史馆/IMG_9280.JPG" class="page-image" alt="汉画像石">
+                            <p class="page-content">1972年，在韩家曲村前农田基本建设工程中出土了一批汉画像石。石长172厘米，宽90厘米，画面分为上下两格，画面上有西王母、玉兔捣药、九尾狐等神话形象。</p>
+                            <p class="page-content">画像石采用平面阴线刻技法，线条流畅，造型生动，是研究汉代社会生活、神话信仰和雕刻艺术的珍贵实物资料。</p>
+                            <p class="page-content">韩家曲汉画像石的发现，证明了早在两千多年前的汉代，这里就已经有了较为发达的文明和深厚的文化积淀。这些精美的石刻，是先民留给后人的宝贵文化遗产。</p>
+                        </div>
+                        <div class="page-number-left">06</div>
+                    </div>
+                </div>
+
+                <!-- 第4页 -->
+                <div class="page page-right" data-page="4">
+                    <div class="page-front river-page">
+                        <div class="corner-decoration corner-tl"></div>
+                        <div class="corner-decoration corner-tr"></div>
+                        <div class="corner-decoration corner-bl"></div>
+                        <div class="corner-decoration corner-br"></div>
+                        <div class="page-scroll">
+                            <div class="page-title">沭 河 风 韵</div>
+                            <div class="page-subtitle">沭 河</div>
+                            <img src="村史馆/IMG_9290.JPG" class="page-image" alt="沭河">
+                            <p class="page-content">沭河，古称"沭水"，为沂河水系内第二大河。发源于沂山南麓，经东、马站等乡镇流入沂水县境，出境后入莒县。</p>
+                            <p class="page-content">沭河在沂水境内，在流向、河床与沂河基本两条平行线。《周礼·职方》记载："青州之浸曰沂、沭"；《水经注》曰："沭水出东莞县西北山"。</p>
+                            <p class="page-content">新中国建立前，由于对沭河缺乏治理，水患严重。1911-1948年的37年间，沭河发生水灾34次。新中国成立后，党和政府领导群众建成了大型水库——跋山水库，从根本上对沭河水患进行了治理。</p>
+                        </div>
+                        <div class="page-number-right">07</div>
+                    </div>
+                    <div class="page-back economy-page">
+                        <div class="corner-decoration corner-tl"></div>
+                        <div class="corner-decoration corner-tr"></div>
+                        <div class="corner-decoration corner-bl"></div>
+                        <div class="corner-decoration corner-br"></div>
+                        <div class="page-scroll">
+                            <div class="page-title">社 会 经 济</div>
+                            <div class="page-subtitle">发展变迁</div>
+                            <div class="image-grid">
+                                <img src="村史馆/IMG_9275.JPG" alt="工厂生产">
+                                <img src="村史馆/IMG_9275.JPG" alt="特色农业">
+                            </div>
+                            <p class="page-content">改革开放以来，韩家曲村社会经济蓬勃发展。从传统农业到多种经营，村民们的生活发生了翻天覆地的变化。</p>
+                            <p class="page-content">工业方面，村内兴办了加工厂、养殖厂等村办企业，为村民提供了就业机会，增加了集体收入。液压油缸等产品远销外地，成为村里的支柱产业。</p>
+                            <p class="page-content">农业方面，在传统种植基础上，发展了桃树种植、蔬菜大棚等特色农业，实现了农业增效、农民增收。养殖业也从散养走向规模化，肉鸡、生猪养殖形成产业。</p>
+                        </div>
+                        <div class="page-number-left">08</div>
+                    </div>
+                </div>
+
+                <!-- 第5页 -->
+                <div class="page page-right" data-page="5">
+                    <div class="page-front">
+                        <div class="corner-decoration corner-tl"></div>
+                        <div class="corner-decoration corner-tr"></div>
+                        <div class="corner-decoration corner-bl"></div>
+                        <div class="corner-decoration corner-br"></div>
+                        <div class="page-scroll">
+                            <div class="page-subtitle">乡村振兴</div>
+                            <p class="page-content">进入新时代，韩家曲村积极响应乡村振兴战略，大力推进美丽乡村建设。村内道路硬化、路灯亮化、环境美化，村容村貌焕然一新。</p>
+                            <p class="page-content">村两委带领村民发展特色产业，壮大集体经济。依托山水资源，探索乡村旅游、休闲农业等新业态，为村庄发展注入新活力。</p>
+                            <p class="page-content">村民生活水平不断提高，家家户户住上了新房，彩电、冰箱、汽车进入寻常百姓家。文化广场、农家书屋、卫生室等公共服务设施日益完善，村民的幸福感、获得感显著增强。</p>
+                            <div class="page-subtitle">民生福祉</div>
+                            <p class="page-content">教育、医疗、养老等社会事业全面进步。新农合、新农保实现全覆盖，困难群众得到及时救助。尊老爱幼、邻里互助的传统美德蔚然成风。</p>
+                        </div>
+                        <div class="page-number-right">09</div>
+                    </div>
+                    <div class="page-back customs-page">
+                        <div class="corner-decoration corner-tl"></div>
+                        <div class="corner-decoration corner-tr"></div>
+                        <div class="corner-decoration corner-bl"></div>
+                        <div class="corner-decoration corner-br"></div>
+                        <div class="page-scroll">
+                            <div class="page-title">岁 时 习 俗</div>
+                            <div class="page-subtitle">春 节</div>
+                            <img src="村史馆/IMG_9295.JPG" class="page-image" alt="春节习俗">
+                            <p class="page-content">春节，俗称过年，是民间一年中最大的节日。为了过好这一年一度的节日，从腊月开始，家家户户都要赶年集、办年货。</p>
+                            <p class="page-content">腊月二十三为小年，这一天是"辞灶"日，家家户户祭灶神，祈求来年平安顺遂。除夕当天，贴春联、挂灯笼、上祖坟，晚上全家团聚吃年夜饭，守岁迎新。</p>
+                            <p class="page-content">大年初一，早起放鞭炮，穿新衣，晚辈给长辈拜年，长辈给孩子发压岁钱。从初二开始走亲戚，一直持续到正月十五元宵节。</p>
+                        </div>
+                        <div class="page-number-left">10</div>
+                    </div>
+                </div>
+
+                <!-- 第6页 -->
+                <div class="page page-right" data-page="6">
+                    <div class="page-front">
+                        <div class="corner-decoration corner-tl"></div>
+                        <div class="corner-decoration corner-tr"></div>
+                        <div class="corner-decoration corner-bl"></div>
+                        <div class="corner-decoration corner-br"></div>
+                        <div class="page-scroll">
+                            <div class="page-subtitle">八月十五</div>
+                            <p class="page-content">农历八月十五是中秋节，又称团圆节。这一天月亮最圆最亮，象征着团圆美满。家家户户吃月饼、赏月，寄托对亲人的思念。</p>
+                            <p class="page-content">节前走亲访友，互送月饼礼品。晚上全家围坐，摆上月饼、水果，边吃边赏月。在外的游子也会尽量赶回家中，与家人团聚。</p>
+                            <div class="page-subtitle">重阳节</div>
+                            <p class="page-content">农历九月初九为重阳节。"九"为阳数，两九相重，故称重阳。这一天有登高、赏菊、插茱萸的习俗。</p>
+                            <p class="page-content">如今，重阳节又被赋予了新的含义，成为敬老爱老的老人节。村里会组织慰问高龄老人，弘扬尊老敬老的传统美德。</p>
+                            <div class="page-subtitle">其他节俗</div>
+                            <p class="page-content">正月十五元宵节吃元宵、闹花灯；清明节扫墓祭祖、踏青插柳；五月端午包粽子、插艾蒿；七月十五中元节祭祀先人……这些传统节日承载着村民的情感与记忆。</p>
+                        </div>
+                        <div class="page-number-right">11</div>
+                    </div>
+                    <div class="page-back rules-page">
+                        <div class="corner-decoration corner-tl"></div>
+                        <div class="corner-decoration corner-tr"></div>
+                        <div class="corner-decoration corner-bl"></div>
+                        <div class="corner-decoration corner-br"></div>
+                        <div class="page-scroll">
+                            <div class="page-title">村 规 家 训</div>
+                            <img src="村史馆/IMG_9285.JPG" class="page-image" alt="村规家训">
+                            <p class="page-content">韩家曲村历来重视乡风文明建设，传承着优良的村规家训。这些世代相传的行为规范，维系着村庄的和谐与秩序。</p>
+                            <div class="page-subtitle">孝老爱亲</div>
+                            <p class="page-content">百善孝为先。孝敬父母、尊敬长辈是做人的根本。父母养育之恩重如山，为人子女当尽心奉养，让老人安度晚年。兄弟友爱、妯娌和睦，家和才能万事兴。</p>
+                            <div class="page-subtitle">邻里和睦</div>
+                            <p class="page-content">远亲不如近邻。邻里之间互帮互助、互谅互让，遇事多商量、有难共担当。不搬弄是非，不斤斤计较，营造和谐友爱的邻里关系。</p>
+                        </div>
+                        <div class="page-number-left">12</div>
+                    </div>
+                </div>
+
+                <!-- 第7页 -->
+                <div class="page page-right" data-page="7">
+                    <div class="page-front">
+                        <div class="corner-decoration corner-tl"></div>
+                        <div class="corner-decoration corner-tr"></div>
+                        <div class="corner-decoration corner-bl"></div>
+                        <div class="corner-decoration corner-br"></div>
+                        <div class="page-scroll">
+                            <div class="page-subtitle">勤劳致富</div>
+                            <p class="page-content">一勤天下无难事。村民以勤劳为本，脚踏实地、苦干实干。不贪不义之财，不做非分之事，用双手创造美好生活。</p>
+                            <div class="page-subtitle">崇文重教</div>
+                            <p class="page-content">再穷不能穷教育，再苦不能苦孩子。村里历来重视读书育人，鼓励子弟勤学上进。耕读传家久，诗书继世长，文化传承是村庄发展的根基。</p>
+                            <div class="page-subtitle">爱护环境</div>
+                            <p class="page-content">绿水青山就是金山银山。爱护村庄环境，不乱扔垃圾，不破坏植被。房前屋后整洁有序，公共区域人人维护，共建美丽家园。</p>
+                            <div class="page-subtitle">遵纪守法</div>
+                            <p class="page-content">国有国法，村有村规。自觉遵守法律法规，不违法乱纪、不寻衅滋事。依法办事、依理服人，共同维护村庄的安定团结。</p>
+                        </div>
+                        <div class="page-number-right">13</div>
+                    </div>
+                    <div class="page-back postscript-page">
+                        <div class="corner-decoration corner-tl"></div>
+                        <div class="corner-decoration corner-tr"></div>
+                        <div class="corner-decoration corner-bl"></div>
+                        <div class="corner-decoration corner-br"></div>
+                        <div class="page-scroll back-cover">
+                            <div class="back-cover-text">
+                                后 记<br><br>
+                                村史如镜，鉴往知来<br><br>
+                                韩家曲村史馆的建立<br>
+                                旨在铭记历史、传承文化<br><br>
+                                愿后辈子孙<br>
+                                不忘来路、砥砺前行<br><br>
+                                续写家乡发展新篇章
+                            </div>
+                            <div class="seal">村史留念</div>
+                        </div>
+                        <div class="page-number-left">14</div>
+                    </div>
+                </div>
+
+                <!-- 第8页 - 封底 -->
+                <div class="page page-right" data-page="8">
+                    <div class="page-front">
+                        <div class="corner-decoration corner-tl"></div>
+                        <div class="corner-decoration corner-tr"></div>
+                        <div class="corner-decoration corner-bl"></div>
+                        <div class="corner-decoration corner-br"></div>
+                        <div style="height:100%;display:flex;align-items:center;justify-content:center;">
+                            <div style="text-align:center;color:#8D6E63;">
+                                <p style="font-size:24px;letter-spacing:6px;">—— 终 ——</p>
+                            </div>
+                        </div>
+                        <div class="page-number-right">15</div>
+                    </div>
+                    <div class="page-back">
+                        <div style="height:100%;background:linear-gradient(to left, #795548, #6D4C41);"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 书签 -->
+        <aside class="sidebar-bookmark" id="sidebarBookmark">
+            <div class="bookmark-tab" id="bookmarkTab">签<br>书</div>
+            <div class="bookmark-content">
+                <h3>村史目录</h3>
+                <div class="toc-nav-item" data-target="0">封面</div>
+                <div class="toc-nav-item" data-target="0">目录页</div>
+                <div class="toc-nav-item" data-target="1">村名由来</div>
+                <div class="toc-nav-item" data-target="2">红色记忆</div>
+                <div class="toc-nav-item" data-target="3">汉画像石</div>
+                <div class="toc-nav-item" data-target="3">沭河风韵</div>
+                <div class="toc-nav-item" data-target="4">社会经济</div>
+                <div class="toc-nav-item" data-target="5">岁时习俗</div>
+                <div class="toc-nav-item" data-target="6">村规家训</div>
+                <div class="toc-nav-item" data-target="7">后记</div>
+                <div class="toc-nav-item" data-target="8">封底</div>
+            </div>
+        </aside>
+    </div>
+
+    <div class="nav-buttons">
+        <button class="nav-btn" id="prevBtn" onclick="prevPage()">上 一 页</button>
+        <button class="nav-btn" id="nextBtn" onclick="nextPage()">下 一 页</button>
+    </div>
+    <div class="page-indicator" id="pageIndicator">第 1 页 / 共 9 页</div>
+
+    <audio id="bgm" loop preload="auto">
+        <source src="audio/bgm.mp3" type="audio/mpeg">
+        您的浏览器不支持音频播放。
+    </audio>
+    <button id="musicToggle" class="music-btn" title="打开音乐">🔇</button>
+
+    <script>
+    const flipSound = new Audio('audio/page-flip.mp3');
+    flipSound.volume = 0.5;
+
+    let currentPage = 0;
+    const pages = document.querySelectorAll('.page');
+    const totalPages = pages.length;
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const indicator = document.getElementById('pageIndicator');
+
+    pages.forEach((page, idx) => {
+        page.style.zIndex = totalPages - idx;
+    });
+
+    const bookmark = document.getElementById('sidebarBookmark');
+    const tocItems = document.querySelectorAll('.toc-nav-item');
+
+    bookmark.addEventListener('click', function(e) {
+        if (e.target.classList.contains('toc-nav-item')) {
+            return;
+        }
+        bookmark.classList.toggle('expanded');
+    });
+
+    tocItems.forEach(item => {
+        item.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const target = parseInt(item.getAttribute('data-target'), 10);
+            goToPage(target);
+        });
+    });
+
+    function updateTocActive() {
+        tocItems.forEach(item => {
+            const target = parseInt(item.getAttribute('data-target'), 10);
+            if (target === currentPage) {
+                item.classList.add('active');
+            } else {
+                item.classList.remove('active');
+            }
+        });
+    }
+
+    function goToPage(pageNum) {
+        if (pageNum >= 0 && pageNum <= totalPages && pageNum !== currentPage) {
+            currentPage = pageNum;
+            updateBook();
+            playFlipSound();
+        }
+    }
+
+    function updateBook() {
+        for (let i = 0; i < totalPages; i++) {
+            const page = pages[i];
+            if (i < currentPage) {
+                if (!page.classList.contains('flipped')) {
+                    page.classList.add('flipped');
+                    page.style.zIndex = 0;
+                }
+            } else {
+                if (page.classList.contains('flipped')) {
+                    page.classList.remove('flipped');
+                    page.style.zIndex = totalPages - i;
+                }
+            }
+        }
+
+        prevBtn.disabled = (currentPage === 0);
+        nextBtn.disabled = (currentPage === totalPages);
+        indicator.textContent = `第 ${currentPage + 1} 页 / 共 ${totalPages + 1} 页`;
+        updateTocActive();
+    }
+
+    function playFlipSound() {
+        flipSound.currentTime = 0;
+        flipSound.play().catch(() => {});
+    }
+
+    function nextPage() {
+        if (currentPage < totalPages) {
+            currentPage++;
+            playFlipSound();
+            updateBook();
+        }
+    }
+
+    function prevPage() {
+        if (currentPage > 0) {
+            currentPage--;
+            playFlipSound();
+            updateBook();
+        }
+    }
+
+    pages.forEach((page, index) => {
+        page.addEventListener('click', (e) => {
+            if (e.target.tagName === 'IMG') return;
+            if (index === currentPage && currentPage < totalPages) {
+                nextPage();
+            } else if (index === currentPage - 1 && currentPage > 0) {
+                prevPage();
+            }
+        });
+    });
+
+    // ========== 平滑滚轮代理（降低滚动速度） ==========
+    document.addEventListener('wheel', function(e) {
+        let target = e.target;
+        let pageFace = null;
+        while (target && target !== document.body) {
+            if (target.classList.contains('page-front') || target.classList.contains('page-back')) {
+                pageFace = target;
+                break;
+            }
+            target = target.parentElement;
+        }
+        if (!pageFace) return;
+
+        const scrollContainer = pageFace.querySelector('.page-scroll');
+        if (!scrollContainer) return;
+
+        if (scrollContainer.scrollHeight <= scrollContainer.clientHeight) return;
+
+        e.preventDefault();
+        // 乘以0.35降低滚动速度，让滚动更平滑
+        scrollContainer.scrollTop += e.deltaY * 0.35;
+    }, { passive: false });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight' || e.key === ' ') {
+            e.preventDefault();
+            nextPage();
+        } else if (e.key === 'ArrowLeft') {
+            e.preventDefault();
+            prevPage();
+        }
+    });
+
+    document.body.addEventListener('click', function unlock() {
+        flipSound.play().then(() => {
+            flipSound.pause();
+            flipSound.currentTime = 0;
+        }).catch(() => {});
+    }, { once: true });
+
+    const bgm = document.getElementById('bgm');
+    const musicToggle = document.getElementById('musicToggle');
+    let musicOn = false;
+
+    musicToggle.addEventListener('click', () => {
+        musicOn = !musicOn;
+        if (musicOn) {
+            bgm.play().catch(() => {});
+            musicToggle.textContent = '🔊';
+            musicToggle.title = '关闭音乐';
+        } else {
+            bgm.pause();
+            musicToggle.textContent = '🔇';
+            musicToggle.title = '打开音乐';
+        }
+    });
+
+    updateBook();
+    </script>
+
+    <div class="falling-leaves" aria-hidden="true"></div>
+    <script>
+    (function() {
+        const container = document.querySelector('.falling-leaves');
+        const leafChars = ['🍁', '🍂'];
+        const count = 10;
+        for (let i = 0; i < count; i++) {
+            const leaf = document.createElement('span');
+            leaf.className = 'falling-leaf';
+            leaf.textContent = leafChars[Math.floor(Math.random() * leafChars.length)];
+            leaf.style.left = Math.random() * 100 + '%';
+            leaf.style.fontSize = (45 + Math.random() * 40) + 'px';
+            leaf.style.animationDuration = (10 + Math.random() * 10) + 's';
+            leaf.style.animationDelay = Math.random() * 10 + 's';
+            container.appendChild(leaf);
+        }
+    })();
+    </script>
+</body>
+</html>
